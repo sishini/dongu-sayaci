@@ -1,0 +1,29 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "sayac": {
+      ".read": true,
+      "cycles": {
+        "$id": {
+          ".write": true,
+          ".validate": "!newData.exists() || (newData.hasChildren(['t', 'v']) && newData.child('t').isNumber() && newData.child('v').isNumber() && newData.child('v').val() >= 0 && newData.child('v').val() <= 3)",
+          "t": { ".validate": "newData.isNumber()" },
+          "v": { ".validate": "newData.isNumber()" },
+          "e": { ".validate": "newData.isNumber()" },
+          "note": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "$other": { ".validate": false }
+        }
+      },
+      "cfg": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['target'])",
+        "names": { "$i": { ".validate": "newData.isString() && newData.val().length <= 20" } },
+        "base": { ".validate": "newData.isNumber()" },
+        "target": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "$other": { ".validate": false }
+      },
+      "$other": { ".validate": false }
+    }
+  }
+}

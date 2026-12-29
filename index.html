@@ -74,13 +74,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <label for="nt">Hedef</label><input id="nt" type="number" inputmode="numeric" min="1">
 <label>Araç isimleri</label><div class="names" id="names"></div>
 <div class="acts" style="margin-top:10px"><button class="lite" id="save" style="background:var(--acc);color:#fff;border-color:var(--acc)">Kaydet</button></div>
-<h3 style="margin:16px 0 0;font-size:16px">GitHub eşitleme</h3>
-<p class="m" style="margin:4px 0 0">Sayılar repodaki data.json dosyasında tutulur. Anahtarı giren cihaz yazar, girmeyen sadece okur.</p>
-<label for="repo">Repo</label><input id="repo" placeholder="kullanici/repo" autocapitalize="off" spellcheck="false">
-<label for="tok">Erişim anahtarı (sadece bu cihazda saklanır)</label><input id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
-<div class="acts" style="margin-top:10px"><button class="lite" id="tsave" style="background:var(--acc);color:#fff;border-color:var(--acc)">Anahtarı kaydet</button><button class="lite" id="tdel">Anahtarı sil</button></div>
-<p class="m" id="tstate" style="margin:6px 0 0"></p>
-<p class="m" style="margin:12px 0 6px">Yedek dosyası da alabilirsin.</p>
+<p class="m" style="margin:12px 0 6px">Kayıtların yedeğini dosya olarak alabilirsin.</p>
 <div class="acts"><button class="lite" id="exp">Yedeği indir</button><button class="lite" id="imp">Yedeği yükle</button></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 </details>
@@ -100,147 +94,143 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 {
-const KEY='dongu-sayaci-v1',TK='dongu-sayaci-token',RK='dongu-sayaci-repo',FILE='data.json';
+// Firebase Realtime Database adresi. Boş kalırsa sayaç sadece bu cihazda çalışır.
+const DB_URL='';
+const ROOT='sayac',KEY='dongu-sayaci-fb1',QK='dongu-sayaci-kuyruk';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({names:['Araç 1','Araç 2','Araç 3','Araç 4'],base:0,target:600,cfgT:0,cycles:[],del:[]});
-function norm(d){
- const o=Object.assign(blank(),d||{});
- o.cycles=(Array.isArray(o.cycles)?o.cycles:[]).filter(x=>x&&typeof x.t==='number').map(x=>({id:String(x.id||('c'+x.t)),t:x.t,v:+x.v||0,e:x.e?1:0,note:String(x.note||'').slice(0,80),u:x.u||x.t}));
- o.del=Array.isArray(o.del)?o.del.map(String):[];
- o.names=Array.isArray(o.names)?o.names.slice(0,4).map(String):blank().names;
- while(o.names.length<4)o.names.push('Araç '+(o.names.length+1));
- o.base=+o.base||0;o.target=+o.target>0?+o.target:600;o.cfgT=+o.cfgT||0;
- return o;
-}
-let S,veh=0;
-try{const raw=JSON.parse(localStorage.getItem(KEY));S=norm(raw);veh=+(raw&&raw.veh)||0}catch(e){S=norm()}
+const DEFCFG={names:['Araç 1','Araç 2','Araç 3','Araç 4'],base:0,target:600};
+const DB=DB_URL.replace(/\/+$/,'');
+const online=/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/.test(DB);
+let server={},queue=[],veh=0;
+try{const c=JSON.parse(localStorage.getItem(KEY))||{};server=c.server||{};veh=+c.veh||0}catch(e){}
+try{queue=JSON.parse(localStorage.getItem(QK))||[]}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify({server,veh}));localStorage.setItem(QK,JSON.stringify(queue))}catch(e){}};
 const say=t=>{$('note').textContent=t};
 const syncSay=t=>{$('sync').textContent=t};
-const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,veh}))}catch(e){say('Kaydedilemedi: tarayıcı depolamaya izin vermiyor.')}};
+
+// path helpers: tree = {cycles:{id:{t,v,e,note}}, cfg:{names,base,target}}
+function setPath(tree,path,data){
+ const parts=path.split('/').filter(Boolean);
+ if(!parts.length)return data&&typeof data==='object'?JSON.parse(JSON.stringify(data)):{};
+ let o=tree;for(let i=0;i<parts.length-1;i++){if(typeof o[parts[i]]!=='object'||o[parts[i]]===null)o[parts[i]]={};o=o[parts[i]]}
+ const k=parts[parts.length-1];
+ if(data===null)delete o[k];else o[k]=JSON.parse(JSON.stringify(data));
+ return tree;
+}
+function applyOp(tree,op){
+ if(op.m==='PATCH'){for(const [k,v] of Object.entries(op.d))tree=setPath(tree,op.p+'/'+k,v);return tree}
+ return setPath(tree,op.p,op.m==='DELETE'?null:op.d);
+}
+// view = server state + not-yet-sent local changes
+function view(){let t=JSON.parse(JSON.stringify(server||{}));for(const op of queue)t=applyOp(t,op);return t}
+let V=view();
+const cfg=()=>{const c=V.cfg||{};const names=Array.isArray(c.names)?c.names:DEFCFG.names;return {names:[0,1,2,3].map(i=>names[i]||('Araç '+(i+1))),base:+c.base||0,target:+c.target>0?+c.target:600}};
+const sorted=()=>Object.entries(V.cycles||{}).map(([id,x])=>({id,t:+x.t||0,v:+x.v||0,e:x.e?1:0,note:String(x.note||'')})).sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));
+const numbered=()=>{const b=cfg().base;return sorted().map((x,i)=>({...x,n:b+i+1}))};
+const total=()=>cfg().base+sorted().length;
+const vn=i=>cfg().names[i]||('Araç '+(i+1));
 const fmt=t=>{const d=new Date(t);return d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})};
 const hm=t=>new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
-const vn=i=>S.names[i]??('Araç '+(i+1));
-const sorted=()=>S.cycles.slice().sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));
-const numbered=()=>sorted().map((x,i)=>({...x,n:S.base+i+1}));
-const total=()=>S.base+S.cycles.length;
 
-// --- merge two states: union of cycles, deletions win, newer edit wins, newer settings win
-function merge(a,b){
- const del=[...new Set([...a.del,...b.del])],ds=new Set(del),m=new Map();
- for(const x of [...a.cycles,...b.cycles]){if(ds.has(x.id))continue;const y=m.get(x.id);if(!y||x.u>y.u)m.set(x.id,x)}
- const c=b.cfgT>a.cfgT?b:a;
- return {names:c.names.slice(),base:c.base,target:c.target,cfgT:c.cfgT,cycles:[...m.values()],del};
+// writes
+function op(m,p,d){
+ const o={m,p,d};
+ if(online)queue.push(o);else server=applyOp(server,o);
+ V=view();saveLocal();render();if(online)flush();
+}
+let flushing=false;
+async function flush(){
+ if(!online||flushing||!queue.length)return;
+ flushing=true;
+ while(queue.length){
+  const o=queue[0];
+  try{
+   const r=await fetch(DB+'/'+ROOT+'/'+o.p+'.json',{method:o.m,headers:{'Content-Type':'application/json'},body:o.m==='DELETE'?undefined:JSON.stringify(o.d)});
+   if(r.status===401||r.status===403){queue.shift();say('Bu kayda izin verilmedi.');continue}
+   if(!r.ok)throw 0;
+   server=applyOp(server,o);queue.shift();saveLocal();
+  }catch(e){syncSay('Bağlantı yok, basışlar bu cihazda bekliyor ('+queue.length+').');break}
+ }
+ flushing=false;V=view();render();
+ if(queue.length)setTimeout(flush,5000);
 }
 
-// --- GitHub
-const defRepo=()=>{const h=location.hostname;if(h.endsWith('.github.io')){const r=location.pathname.split('/').filter(Boolean)[0];if(r)return h.split('.')[0]+'/'+r}return ''};
-let repo=(()=>{try{return localStorage.getItem(RK)||defRepo()}catch(e){return defRepo()}})();
-let token=(()=>{try{return localStorage.getItem(TK)||''}catch(e){return ''}})();
-const b64e=s=>btoa(unescape(encodeURIComponent(s)));
-const b64d=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,''))));
-const api=p=>'https://api.github.com/repos/'+repo+'/contents/'+FILE+(p||'');
-const hdr=()=>{const h={'Accept':'application/vnd.github+json'};if(token)h.Authorization='Bearer '+token;return h};
-async function getRemote(){
- const r=await fetch(api('?ref=main&_='+Date.now()),{headers:hdr(),cache:'no-store'});
- if(r.status===404)return {data:null,sha:null};
- if(!r.ok)throw new Error('get '+r.status);
- const j=await r.json();return {data:norm(JSON.parse(b64d(j.content))),sha:j.sha};
+// live updates (Server-Sent Events from the database)
+function listen(){
+ if(!online){syncSay('');return}
+ if(!window.EventSource){syncSay('Bu tarayıcı canlı güncellemeyi desteklemiyor.');return}
+ const es=new EventSource(DB+'/'+ROOT+'.json');
+ const onEv=kind=>ev=>{
+  try{const {path,data}=JSON.parse(ev.data);
+   if(kind==='put')server=setPath(server,path,data);
+   else for(const [k,v] of Object.entries(data||{}))server=setPath(server,path+'/'+k,v);
+   V=view();saveLocal();render();syncSay(queue.length?'Gönderiliyor…':'Canlı · herkes aynı sayıyı görüyor');
+  }catch(e){}
+ };
+ es.addEventListener('put',onEv('put'));es.addEventListener('patch',onEv('patch'));
+ es.addEventListener('cancel',()=>syncSay('Sayaca erişim izni yok. Veritabanı kurallarını kontrol et.'));
+ es.onerror=()=>syncSay('Bağlantı koptu, yeniden bağlanıyor…');
 }
-let syncing=false,dirty=false,timer=null;
-async function pull(){
- if(!repo||syncing)return;
- try{const {data}=await getRemote();if(data){S=merge(S,data);saveLocal();render()}syncSay(token?'GitHub ile eşit · '+hm(Date.now()):'GitHub\'dan okundu · '+hm(Date.now()))}
- catch(e){syncSay('GitHub\'a ulaşılamadı, sayılar bu cihazda duruyor.')}
-}
-async function push(){
- if(!repo||!token)return;
- if(syncing){dirty=true;return}
- syncing=true;dirty=false;syncSay('Eşitleniyor…');
- try{
-  for(let k=0;k<3;k++){
-   const {data,sha}=await getRemote();
-   if(data)S=merge(S,data);
-   const body={message:'Sayaç güncellendi',content:b64e(JSON.stringify({names:S.names,base:S.base,target:S.target,cfgT:S.cfgT,cycles:sorted(),del:S.del},null,1)),branch:'main'};
-   if(sha)body.sha=sha;
-   const r=await fetch(api(),{method:'PUT',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify(body)});
-   if(r.ok){saveLocal();render();syncSay('GitHub ile eşit · '+hm(Date.now()));break}
-   if(r.status===401||r.status===403||r.status===404){syncSay('Anahtar kabul edilmedi. Ayarlar\'dan kontrol et.');break}
-   if(k===2)syncSay('Eşitlenemedi, sonra tekrar denenecek.');
-  }
- }catch(e){syncSay('GitHub\'a ulaşılamadı, sayılar bu cihazda duruyor.')}
- syncing=false;
- if(dirty)schedule();
-}
-const schedule=()=>{clearTimeout(timer);timer=setTimeout(push,1500)};
-const changed=()=>{saveLocal();render();if(token)schedule()};
 
 function render(){
- const cnt=i=>S.cycles.filter(x=>x.v===i).length;
- $('tabs').innerHTML=S.names.map((n,i)=>`<button aria-pressed="${i===veh}" data-i="${i}">${esc(n)}<small>${cnt(i)}</small></button>`).join('');
+ const c=cfg(),L=numbered(),cnt=i=>L.filter(x=>x.v===i).length;
+ $('tabs').innerHTML=c.names.map((n,i)=>`<button aria-pressed="${i===veh}" data-i="${i}">${esc(n)}<small>${cnt(i)}</small></button>`).join('');
  $('plus').textContent='+1 · '+vn(veh);
- const n=total(),T=S.target,p=Math.min(100,Math.round(n/T*100));
+ const n=total(),T=c.target,p=Math.min(100,Math.round(n/T*100));
  $('count').textContent=n;$('of').textContent='/ '+T+' döngü';
  $('fill').style.width=p+'%';$('left').textContent=Math.max(0,T-n)+' kaldı · %'+p;
- const L=numbered(),errs=L.filter(x=>x.e);
+ const errs=L.filter(x=>x.e);
  $('ecount').textContent=errs.length?'('+errs.length+')':'';
- $('errs').innerHTML=errs.length?errs.slice().reverse().map(x=>`<li><span><span class="e">${x.n}. döngü · ${esc(vn(x.v))}</span><br><span class="m">${esc(x.note||'')} ${fmt(x.t)}</span></span><button class="del" data-id="${esc(x.id)}" aria-label="${x.n}. döngüdeki hatayı sil">Sil</button></li>`).join(''):'<li class="m">Henüz hata yok</li>';
+ $('errs').innerHTML=errs.length?errs.slice().reverse().map(x=>`<li><span><span class="e">${x.n}. döngü · ${esc(vn(x.v))}</span><br><span class="m">${esc(x.note)} ${fmt(x.t)}</span></span><button class="del" data-id="${esc(x.id)}" aria-label="${x.n}. döngüdeki hatayı sil">Sil</button></li>`).join(''):'<li class="m">Henüz hata yok</li>';
  $('log').innerHTML=L.length?L.slice(-8).reverse().map(x=>`<li><span${x.e?' class="e"':''}>${x.n}. · ${esc(vn(x.v))}${x.e?' · hata':''}</span><span class="m">${fmt(x.t)}</span></li>`).join(''):'<li class="m">Henüz kayıt yok</li>';
- $('tstate').textContent=token?'Bu cihazda anahtar kayıtlı, sayılar GitHub\'a yazılıyor.':'Anahtar yok: bu cihaz GitHub\'dan sadece okur.';
 }
 function fillSettings(){
- $('nc').value=total();$('nt').value=S.target;$('repo').value=repo;$('tok').value='';
- $('names').innerHTML=S.names.map((n,i)=>`<input data-i="${i}" maxlength="20" value="${esc(n)}" aria-label="${i+1}. aracın adı">`).join('');
+ const c=cfg();$('nc').value=total();$('nt').value=c.target;
+ $('names').innerHTML=c.names.map((n,i)=>`<input data-i="${i}" maxlength="20" value="${esc(n)}" aria-label="${i+1}. aracın adı">`).join('');
 }
 function add(e,note){
  let t=Date.now();const last=sorted().pop();if(last&&last.t>=t)t=last.t+1;
- S.cycles.push({id:uid(),t,v:veh,e:e?1:0,note:note||'',u:Date.now()});changed();
+ op('PUT','cycles/'+uid(),{t,v:veh,e:e?1:0,note:note||''});
  say(e?vn(veh)+' için hata kaydedildi.':'');
 }
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;veh=+b.dataset.i;saveLocal();render()};
 $('plus').onclick=()=>add(false);
 $('err').onclick=()=>{$('en').value='';$('edlg').showModal()};
 $('ef').addEventListener('submit',ev=>{if(ev.submitter?.value==='ok')add(true,$('en').value.trim().slice(0,80))});
-$('undo').onclick=()=>{const L=sorted();if(!L.length)return;if(!confirm('Son kayıt silinsin mi?'))return;const x=L.pop();S.cycles=S.cycles.filter(c=>c.id!==x.id);S.del.push(x.id);changed();say('Son kayıt silindi.')};
-$('errs').onclick=e=>{const b=e.target.closest('.del');if(!b)return;if(!confirm('Bu hata işareti kalksın mı? Döngü sayıda kalır.'))return;const x=S.cycles.find(c=>c.id===b.dataset.id);if(x){x.e=0;x.note='';x.u=Date.now();changed();say('Hata silindi, döngü sayıda kaldı.')}};
+$('undo').onclick=()=>{const x=sorted().pop();if(!x)return;if(!confirm('Son kayıt ('+vn(x.v)+', '+hm(x.t)+') silinsin mi?'))return;op('DELETE','cycles/'+x.id);say('Son kayıt silindi.')};
+$('errs').onclick=e=>{const b=e.target.closest('.del');if(!b)return;if(!confirm('Bu hata işareti kalksın mı? Döngü sayıda kalır.'))return;op('PATCH','cycles/'+b.dataset.id,{e:0,note:''});say('Hata silindi, döngü sayıda kaldı.')};
 $('setbox').addEventListener('toggle',e=>{if(e.target.open)fillSettings()});
 $('save').onclick=()=>{
- const c=parseInt($('nc').value,10),t=parseInt($('nt').value,10);
- if(c>=0)S.base=c-S.cycles.length;
- if(t>0)S.target=t;
- document.querySelectorAll('#names input').forEach(inp=>{const v=inp.value.trim();S.names[+inp.dataset.i]=v||('Araç '+(+inp.dataset.i+1))});
- S.cfgT=Date.now();changed();fillSettings();say('Ayarlar kaydedildi.');
+ const c=cfg(),n=parseInt($('nc').value,10),t=parseInt($('nt').value,10);
+ const names=[...document.querySelectorAll('#names input')].map((inp,i)=>inp.value.trim().slice(0,20)||('Araç '+(i+1)));
+ op('PUT','cfg',{names:names.length?names:c.names,base:n>=0?n-sorted().length:c.base,target:t>0?t:c.target});
+ fillSettings();say('Ayarlar kaydedildi.');
 };
-$('tsave').onclick=async()=>{
- const r=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,''),t=$('tok').value.trim();
- if(r&&!/^[\w.-]+\/[\w.-]+$/.test(r)){say('Repo "kullanici/repo" biçiminde olmalı.');return}
- repo=r;try{localStorage.setItem(RK,repo)}catch(e){}
- if(t){token=t;try{localStorage.setItem(TK,token)}catch(e){}}
- $('tok').value='';render();say(token?'Anahtar kaydedildi, eşitleniyor.':'Repo kaydedildi.');
- await pull();if(token)push();
-};
-$('tdel').onclick=()=>{token='';try{localStorage.removeItem(TK)}catch(e){}render();say('Anahtar bu cihazdan silindi.');syncSay('')};
 $('exp').onclick=()=>{
- const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+ const b=new Blob([JSON.stringify(V,null,1)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(b);
  a.download='dongu-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
 };
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const f=$('file').files[0];if(!f)return;
- try{const d=JSON.parse(await f.text());if(!Array.isArray(d.cycles))throw 0;
-  if(!confirm('Yedekteki kayıtlar bu cihazdakilere eklensin mi?'))return;
-  S=merge(S,norm(d));changed();fillSettings();say('Yedek yüklendi.')}
+ try{const d=JSON.parse(await f.text());const cy=d.cycles;if(!cy||typeof cy!=='object')throw 0;
+  const list=Array.isArray(cy)?cy.map(x=>[x.id||uid(),x]):Object.entries(cy);
+  const have=V.cycles||{},nw=list.filter(([id])=>!have[id]);
+  if(!confirm(nw.length+' kayıt eklensin mi?'))return;
+  for(const [id,x] of nw)op('PUT','cycles/'+String(id).replace(/[.#$\[\]\/]/g,'_'),{t:+x.t||Date.now(),v:+x.v||0,e:x.e?1:0,note:String(x.note||'').slice(0,80)});
+  say('Yedek yüklendi.')}
  catch(e){say('Bu dosya okunamadı.')}
  $('file').value='';
 };
 function report(){
  const today=new Date().toDateString(),L=numbered(),T=L.filter(x=>new Date(x.t).toDateString()===today);
- const errs=T.filter(x=>x.e),n=total(),tg=S.target;
+ const c=cfg(),errs=T.filter(x=>x.e),n=total(),tg=c.target;
  let r='Döngü testi – '+new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})+'\n';
  r+='Bugün yapılan döngü: '+T.length+(T.length?' ('+T[0].n+'–'+T[T.length-1].n+'. döngüler)':'')+'\n';
- const pv=S.names.map((nm,i)=>[nm,T.filter(x=>x.v===i).length]).filter(a=>a[1]);
+ const pv=c.names.map((nm,i)=>[nm,T.filter(x=>x.v===i).length]).filter(a=>a[1]);
  if(pv.length)r+='Araç bazında: '+pv.map(a=>a[0]+' '+a[1]).join(', ')+'\n';
  r+='Toplam: '+n+' / '+tg+' (%'+Math.min(100,Math.round(n/tg*100))+')\n';
  r+=errs.length?'Hata alınan döngüler ('+errs.length+'):\n'+errs.map(x=>'- '+x.n+'. döngü ('+vn(x.v)+'), '+hm(x.t)+(x.note?', '+x.note:'')).join('\n'):'Bugün hata alınmadı.';
@@ -251,13 +241,9 @@ $('rep').onclick=()=>{report();$('rnote').textContent='';$('rdlg').showModal()};
 $('rclose').onclick=()=>$('rdlg').close();
 $('rcopy').onclick=()=>{navigator.clipboard.writeText($('rtxt').value).then(()=>{$('rnote').textContent='Kopyalandı.'}).catch(()=>{$('rtxt').select();$('rnote').textContent='Kopyalanamadı, metni seçip elle kopyala.'})};
 render();
-saveLocal();
-pull().then(()=>{if(token)push()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
-let lastPull=Date.now();
-setInterval(()=>{if(document.hidden)return;if(token||Date.now()-lastPull>85000){lastPull=Date.now();pull()}},20000);
-window.addEventListener('focus',()=>pull());
-window.addEventListener('online',()=>{pull().then(()=>{if(token)push()})});
+if(!online)syncSay(DB?'Veritabanı adresi geçersiz, sayaç sadece bu cihazda.':'');
+listen();flush();
+window.addEventListener('online',flush);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
