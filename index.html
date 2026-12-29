@@ -154,7 +154,7 @@ async function flush(){
   }catch(e){syncSay('Bağlantı yok, basışlar bu cihazda bekliyor ('+queue.length+').');break}
  }
  flushing=false;V=view();render();
- if(queue.length)setTimeout(flush,5000);
+ if(queue.length)setTimeout(flush,5000);else syncSay('Canlı · herkes aynı sayıyı görüyor');
 }
 
 // live updates (Server-Sent Events from the database)
