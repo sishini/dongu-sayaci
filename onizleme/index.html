@@ -163,8 +163,12 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
  <label for="en">Not (isteğe bağlı)</label>
  <input id="en" maxlength="80" placeholder="Örn. ekran açılmadı" autocomplete="off">
  <div class="chips" id="echips"></div>
- <label class="att" for="emedia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotoğraf / video ekle</label>
- <input type="file" id="emedia" accept="image/*,video/*" multiple hidden>
+ <div class="row" style="margin-top:12px">
+  <label class="att" for="ephoto" style="flex:1;margin:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotoğraf çek</label>
+  <label class="att" for="evideo" style="flex:1;margin:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>Video çek</label>
+ </div>
+ <input type="file" id="ephoto" accept="image/*" capture="environment" hidden>
+ <input type="file" id="evideo" accept="video/*" capture="environment" hidden>
  <div class="thumbs" id="ethumbs"></div>
  <p class="m" style="margin:8px 0 0">Fotoğraf ve videolar sadece bu telefonda kalır, ortak sayaca ya da başkasına gitmez.</p>
  <div class="row"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri" style="background:var(--err)" autofocus>Hatayı kaydet</button></div>
@@ -372,7 +376,7 @@ $('err').onclick=()=>{
 $('echips').onclick=e=>{const b=e.target.closest('button');if(b)$('en').value=b.dataset.n};
 let pend=[];
 function drawPend(){$('ethumbs').innerHTML=pend.map((f,i)=>f.type.startsWith('video')?`<span class="vid">▶ video</span>`:`<img src="${urlOf(f)}" alt="Seçilen fotoğraf ${i+1}">`).join('')}
-$('emedia').onchange=()=>{for(const f of $('emedia').files)if(f.size<=80e6)pend.push(f);else toast('Bu video çok büyük (80 MB üstü).');$('emedia').value='';drawPend()};
+for(const id of ['ephoto','evideo'])$(id).onchange=()=>{for(const f of $(id).files)if(f.size<=80e6)pend.push(f);else toast('Bu video çok büyük (80 MB üstü).');$(id).value='';drawPend()};
 $('ef').addEventListener('submit',ev=>{
  if(ev.submitter?.value!=='ok')return;
  const id=add(true,$('en').value.trim().slice(0,80));
