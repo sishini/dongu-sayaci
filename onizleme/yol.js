@@ -1,7 +1,7 @@
 // Maykıl'ın yolu: arkadan ve tepeden bakılan yol. Her sayım bir taş, hatalı taşta duba durur.
 // yol = Yol(canvas); yol.set(sayı, hatalıNumaralar, hedef, sonuncuHataMı); yol.fit(üstBoşluk, altBoşluk)
-const YOL_GUNDUZ = {"h": 0.12, "font": "'Baloo 2', system-ui, sans-serif", "ground": ["#8fd06a", "#86c862"], "road": ["#e9d7a8", "#c9b27a"], "todo": ["#fffaf0", "#cbb98f", "#7a6a45"], "done": ["#3b5bdb", "#24399a", "#dfe6ff"], "ten": ["#ffd23f", "#c99a12", "#4d3900"], "leaf": ["#2f8f4e", "#43ab62"], "shade": "rgba(20,70,30,.25)", "rock": "#b9c2b4", "houses": [["#fff", "#fff4df", "#e2d3b4"], ["#fff", "#ffe3dc", "#dcb8ae"]], "shirt": ["#e8432e", "#c23220"], "bag": ["#2f45d0", "#ffd23f"], "cap": ["#ffd23f", "#d9a50f"], "haze": "#d9f1ff"};
-const YOL_AKSAM = { ...YOL_GUNDUZ, "ground": ["#2c5b4a", "#285343"], "road": ["#8d8266", "#6d6449"], "todo": ["#d9d2bf", "#968c70", "#4d432c"], "done": ["#5d7cf0", "#34499f", "#ffffff"], "leaf": ["#1c4a38", "#275f47"], "shade": "rgba(0,0,0,.28)", "rock": "#6f7f78", "houses": [["#cfc9ba", "#bfb7a4", "#8f8875"], ["#cfc9ba", "#c2a79f", "#94796f"]], "haze": "#16243a" };
+const YOL_GUNDUZ = {"h": 0.12, "font": "'Baloo 2', system-ui, sans-serif", "ground": ["#8fd06a", "#86c862"], "road": ["#e9d7a8", "#c9b27a"], "todo": ["#fffaf0", "#cbb98f", "#7a6a45"], "done": ["#3b5bdb", "#24399a", "#dfe6ff"], "ten": ["#ffd23f", "#c99a12", "#4d3900"], "leaf": ["#2f8f4e", "#43ab62"], "shade": "rgba(20,70,30,.25)", "rock": "#b9c2b4", "houses": [["#fff", "#fff4df", "#e2d3b4"], ["#fff", "#ffe3dc", "#dcb8ae"]], "cap": ["#ffd23f", "#d9a50f"], "haze": "#d9f1ff"};
+const YOL_AKSAM = { ...YOL_GUNDUZ, "ground": ["#2c5b4a", "#285343"], "road": ["#8d8266", "#6d6449"], "todo": ["#d9d2bf", "#968c70", "#4d432c"], "done": ["#5d7cf0", "#34499f", "#ffffff"], "leaf": ["#1c4a38", "#275f47"], "shade": "rgba(0,0,0,.28)", "rock": "#6f7f78", "houses": [["#cfc9ba", "#bfb7a4", "#8f8875"], ["#cfc9ba", "#c2a79f", "#94796f"]], "haze": "#16243a", "dim": 0.3 };
 function Yol(cv) {
   let T = YOL_GUNDUZ;
   const c = cv.getContext('2d');
@@ -32,17 +32,66 @@ function Yol(cv) {
     box(x, z, w, d, h, col[0], col[1], col[2]);
     { const R = '#c94f3a', q = 1.75; poly([P(x - w - .1, h, z - d - .1), P(x + w + .1, h, z - d - .1), P(x + w + .1, q, z), P(x - w - .1, q, z)], R); poly([P(x - w - .1, q, z), P(x + w + .1, q, z), P(x + w + .1, h, z + d), P(x - w - .1, h, z + d)], '#a53d2b'); const A = P(x - .2, 0, z - d), B = P(x + .2, .65, z - d); c.fillStyle = '#6b3b22'; c.fillRect(A[0], B[1], B[0] - A[0], A[1] - B[1]); }
   }
+  // Yol kenarındaki arabalar: burnu bize dönük, köşeleri [en, yükseklik, boy] ile verilen yüzeyler. Marka ve plaka yazısı yok.
+  const mix = h => { if (!T.dim) return h; const n = parseInt(h.slice(1), 16), m = [22, 36, 58]; return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map((v, i) => Math.round(v * (1 - T.dim) + m[i] * T.dim)) + ')'; };
+  function car(kind, x, z, yaw) {
+    const sn = Math.sin(yaw), cs = Math.cos(yaw), K = .86, at = (a, y, l) => P(x + (a * cs + l * sn) * K, y * K, z + (a * sn - l * cs) * K);
+    const face = (pts, f, lamp) => { const q = pts.map(v => at(...v)); let A = 0; q.forEach((v, i) => { const n = q[(i + 1) % q.length]; A += v[0] * n[1] - n[0] * v[1]; }); if (A < 0) poly(q, lamp ? f : mix(f)); };
+    const front = (a0, a1, y0, l0, y1, l1, f, lamp, b0 = a0, b1 = a1) => face([[a0, y0, l0], [a1, y0, l0], [b1, y1, l1], [b0, y1, l1]], f, lamp); // öne ya da yukarı bakan
+    const pair = (a0, a1, ...v) => { front(a0, a1, ...v); front(-a1, -a0, ...v); };
+    const sides = (w, pts, f) => { const g = pts.map(([l, y]) => [typeof w === 'function' ? w(y) : w, y, l]); face(g, f); face(g.map(([a, y, l]) => [-a, y, l]).reverse(), f); };
+    const disc = (w, l, y, rad, f, from = 0, to = 6.283) => sides(w, Array.from({ length: 15 }, (_, i) => { const t = from + (to - from) * i / 14; return [l - Math.cos(t) * rad, y - Math.sin(t) * rad]; }).reverse(), f);
+    const lamp = T.dim ? '#ffe9a0' : '#eef6fb', dark = '#23272e', glass = '#2c3742';
+    poly([[-1.02, 1.9], [1.02, 1.9], [1.02, -1.9], [-1.02, -1.9]].map(([a, l]) => at(a, 0, l)), T.shade);
+    if (kind === 'van') {
+      const w = .82, up = y => w - .13 * (y - 1.05) / .65;
+      sides(w, [[1.7, .2], [-1.7, .2], [-1.7, 1.05], [.95, 1.05], [1.55, .84], [1.7, .52]], '#dfe3e6');
+      sides(w + .005, [[1.0, .5], [-1.0, .5], [-1.0, .6], [1.0, .6]], dark);
+      sides(w + .004, [[.12, .3], [.09, .3], [.09, 1.05], [.12, 1.05]], '#b4babf'); sides(w + .004, [[.03, .82], [-.13, .82], [-.13, .88], [.03, .88]], dark);
+      for (const l of [1.1, -1.1]) { disc(w + .004, l, .36, .4, '#c3c9ce'); disc(w + .01, l, .33, .33, '#1d2025'); disc(w + .015, l, .33, .21, '#c9ced3'); disc(w + .02, l, .33, .07, '#7d848b'); }
+      front(-w, w, .2, 1.7, .52, 1.7, '#f4f6f7'); front(-w, w, .52, 1.7, .84, 1.55, '#f4f6f7'); front(-w, w, .84, 1.55, 1.05, .95, '#ffffff');
+      pair(.4, .82, .24, 1.705, .54, 1.7, dark); front(-.38, .38, .24, 1.705, .33, 1.705, dark);
+      front(-.24, .24, .37, 1.71, .47, 1.71, '#ffffff'); front(-.3, .3, .58, 1.68, .78, 1.585, dark); front(-.3, .3, .67, 1.64, .69, 1.63, '#8d949b');
+      front(.38, .8, .57, 1.685, .8, 1.575, lamp, 1, .42, .78); front(-.8, -.38, .57, 1.685, .8, 1.575, lamp, 1, -.78, -.42);
+      sides(up, [[.95, 1.05], [-1.7, 1.05], [-1.62, 1.7], [.35, 1.7]], '#e6eaed');
+      sides(y => up(y) + .006, [[.72, 1.1], [.14, 1.1], [.14, 1.58], [.38, 1.58]], glass); sides(y => up(y) + .006, [[.04, 1.1], [-.72, 1.1], [-.72, 1.58], [.04, 1.58]], glass); sides(y => up(y) + .006, [[-.84, 1.1], [-1.5, 1.1], [-1.46, 1.58], [-.84, 1.58]], glass);
+      front(-w, w, 1.05, .95, 1.7, .35, '#e9edef', 0, -.69, .69); front(-.74, .74, 1.09, .92, 1.64, .41, glass, 0, -.63, .63); front(-.6, -.2, 1.12, .895, 1.6, .45, '#4d5c69', 0, -.4, -.1);
+      front(-.69, .69, 1.7, .35, 1.72, -1.62, '#ffffff'); pair(.56, .61, 1.73, .1, 1.74, -1.4, '#8d949b');
+      for (const a of [-.95, .95]) { const m = at(a, 1.16, .74); el(m[0], m[1], m[2] * .1, m[2] * .12, mix('#eceff1')); }
+    } else {
+      const w = .88, up = y => w - .17 * (y - 1) / .5;
+      sides(w, [[1.75, .24], [-1.75, .24], [-1.78, 1], [.8, 1], [1.7, .92]], '#6c82c6');
+      sides(w + .005, [[1.75, .22], [-1.75, .22], [-1.75, .4], [1.75, .4]], dark);
+      sides(w + .004, [[-.02, .4], [-.05, .4], [-.05, 1], [-.02, 1]], '#4d609e'); sides(w + .004, [[-.12, .8], [-.3, .8], [-.3, .85], [-.12, .85]], dark);
+      for (const l of [1.12, -1.12]) { disc(w + .008, l, .37, .47, dark); disc(w + .014, l, .36, .36, '#14161a'); disc(w + .018, l, .36, .25, '#8c93a0'); for (const t of [.785, 2.356]) { const X = Math.cos(t), Y = Math.sin(t); sides(w + .022, [[l + X * .25 + Y * .06, .36 - Y * .25 + X * .06], [l + X * .25 - Y * .06, .36 - Y * .25 - X * .06], [l - X * .25 - Y * .06, .36 + Y * .25 - X * .06], [l - X * .25 + Y * .06, .36 + Y * .25 + X * .06]].reverse(), '#14161a'); } }
+      front(-w, w, .22, 1.75, .92, 1.7, '#8299dd'); front(-w, w, .92, 1.7, 1, .8, '#9db0ee'); pair(.5, .54, .925, 1.6, .998, .85, '#8299dd');
+      front(-w, w, .22, 1.756, .3, 1.75, '#c9ced6'); front(-.72, .72, .33, 1.755, .47, 1.745, dark); front(-.72, .72, .395, 1.757, .41, 1.757, '#a9b0bb');
+      front(-.55, .55, .565, 1.745, .63, 1.742, dark); front(-.2, .2, .49, 1.75, .6, 1.748, '#ffffff'); front(-w, w, .72, 1.725, .87, 1.715, '#171a20');
+      pair(.52, .84, .75, 1.73, .84, 1.722, lamp, 1); for (const a of [-.4, -.26, -.12, .06, .2, .34]) front(a, a + .07, .78, 1.73, .81, 1.728, lamp, 1);
+      sides(up, [[.8, 1], [-1.78, 1], [-1.4, 1.5], [.15, 1.5]], '#5f74b6');
+      sides(y => up(y) + .006, [[.58, 1.05], [-.06, 1.05], [-.06, 1.44], [.16, 1.44]], glass); sides(y => up(y) + .006, [[-.14, 1.05], [-.86, 1.05], [-.8, 1.44], [-.14, 1.44]], glass); sides(y => up(y) + .006, [[-.96, 1.05], [-1.5, 1.05], [-1.3, 1.4], [-.9, 1.44]], dark);
+      front(-w, w, 1, .8, 1.5, .15, dark, 0, -.71, .71); front(-.8, .8, 1.03, .77, 1.46, .21, glass, 0, -.66, .66); front(-.62, -.2, 1.06, .73, 1.43, .25, '#4d5c69', 0, -.44, -.12);
+      front(-.71, .71, 1.5, .15, 1.52, -1.4, '#9db0ee'); front(-.5, .5, 1.515, -.05, 1.525, -.75, glass); pair(.6, .66, 1.53, .1, 1.54, -1.3, '#c9ced6');
+      for (const a of [-1.02, 1.02]) { const m = at(a, 1.08, .56); el(m[0], m[1], m[2] * .11, m[2] * .08, mix(dark)); }
+    }
+  }
+  // her on taşta bir solda, bir sağda; model her onlukta yer değiştirir
+  const carAt = (i, s) => { const m = ((i % 10) + 10) % 10; return m === (s < 0 ? 3 : 6) && i > 0 ? (Math.floor(i / 10) % 2 ? s > 0 : s < 0) ? 'van' : 'suv' : ''; };
+  const nearCar = (i, s) => { for (let q = -2; q <= 3; q++) if (carAt(i + q, s)) return true; return false; };
   function cone(x, z) { const b = P(x, .1, z), u = b[2] * .42; el(b[0], b[1], u * .62, u * .26, '#8f1d10'); c.beginPath(); c.moveTo(b[0] - u * .42, b[1]); c.quadraticCurveTo(b[0], b[1] + u * .25, b[0] + u * .42, b[1]); c.lineTo(b[0] + u * .08, b[1] - u * 1.15); c.lineTo(b[0] - u * .08, b[1] - u * 1.15); c.fillStyle = '#ff5a2c'; c.fill(); c.beginPath(); c.moveTo(b[0] - u * .29, b[1] - u * .4); c.lineTo(b[0] + u * .29, b[1] - u * .4); c.lineTo(b[0] + u * .19, b[1] - u * .7); c.lineTo(b[0] - u * .19, b[1] - u * .7); c.fillStyle = '#fff'; c.fill(); }
   function sign(x, z, n) { const a = P(x, 0, z), b = P(x, 1.25, z), u = a[2]; c.fillStyle = '#5a4634'; c.fillRect(a[0] - u * .05, b[1], u * .1, a[1] - b[1]); rr(b[0] - u * .55, b[1] - u * .3, u * 1.1, u * .58, u * .1, '#fff'); c.fillStyle = '#14212b'; c.font = '800 ' + u * .42 * Math.min(1, 3 / String(n).length) + 'px ' + T.font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, b[0], b[1] + u * .01); }
   // Maykıl, arkadan
   function man(x, z, y, sq, tilt) {
     const g = P(x, T.h, z), a = P(x, T.h + y, z), u = a[2] * .98; el(g[0], g[1], u * .42 * (1 - y * .25), u * .2 * (1 - y * .25), 'rgba(0,0,0,.28)');
     c.save(); c.translate(a[0], a[1]); c.rotate(tilt); c.scale(1 + sq * .22, 1 - sq * .22); c.lineCap = 'round'; const up = Math.min(1, y * 1.5);
-    c.strokeStyle = '#27335f'; c.lineWidth = u * .2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * u * .14, -u * .42); c.lineTo(s * u * (.15 + up * .1), -u * (.08 + (s > 0 ? up * .16 : 0))); c.stroke(); el(s * u * (.16 + up * .1), -u * (.04 + (s > 0 ? up * .16 : 0)), u * .15, u * .09, '#fff'); }
-    c.strokeStyle = T.shirt[1]; c.lineWidth = u * .17; for (const s of [-1, 1]) { const hx = s * u * (.44 + up * .12), hy = -u * (.5 + up * .75); c.beginPath(); c.moveTo(s * u * .27, -u * .86); c.lineTo(hx, hy); c.stroke(); el(hx, hy, u * .1, u * .1, '#e8b088'); }
-    rr(-u * .33, -u * 1.02, u * .66, u * .68, u * .2, T.shirt[0]); rr(-u * .23, -u * .95, u * .46, u * .5, u * .12, T.bag[0]); rr(-u * .16, -u * .7, u * .32, u * .2, u * .06, T.bag[1]);
+    // iş kıyafeti: açık gri kargo pantolon, gri gövde, beyaz omuz, lacivert biye ve yaka
+    const foot = s => [s * u * (.16 + up * .1), -u * (.06 + (s > 0 ? up * .16 : 0))];
+    c.lineCap = 'butt'; for (const s of [-1, 1]) { const [fx, fy] = foot(s); el(fx, fy + u * .02, u * .15, u * .09, '#2b2f36'); c.strokeStyle = '#d6d3cf'; c.lineWidth = u * .25; c.beginPath(); c.moveTo(s * u * .145, -u * .48); c.lineTo(fx, fy - u * .03); c.stroke(); rr(s * u * .235 - u * .055, -u * .33, u * .11, u * .13, u * .02, '#bbb7b2'); }
+    c.lineCap = 'round'; for (const s of [-1, 1]) { const hx = s * u * (.45 + up * .12), hy = -u * (.5 + up * .75), sx = s * u * .28, sy = -u * .88, mx = sx + (hx - sx) * .42, my = sy + (hy - sy) * .42; el(hx, hy, u * .1, u * .1, '#e8b088'); c.lineWidth = u * .18; c.strokeStyle = '#7d7a7c'; c.beginPath(); c.moveTo(mx, my); c.lineTo(sx + (hx - sx) * .84, sy + (hy - sy) * .84); c.stroke(); c.lineWidth = u * .2; c.strokeStyle = '#33406e'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + (hx - sx) * .47, sy + (hy - sy) * .47); c.stroke(); c.strokeStyle = '#f3f1ec'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(mx, my); c.stroke(); }
+    rr(-u * .34, -u * 1.04, u * .68, u * .64, u * .14, '#8a8789'); c.save(); c.beginPath(); c.rect(-u * .4, -u * 1.1, u * .8, u * .37); c.clip(); rr(-u * .34, -u * 1.04, u * .68, u * .64, u * .14, '#f6f4ef'); c.restore(); c.fillStyle = '#33406e'; c.fillRect(-u * .34, -u * .745, u * .68, u * .035);
+    c.fillStyle = '#767375'; c.fillRect(-u * .012, -u * .7, u * .024, u * .28); rr(-u * .24, -u * 1.09, u * .48, u * .12, u * .05, '#4a5a94');
     el(0, -u * 1.3, u * .36, u * .35, '#e8b088'); el(-u * .36, -u * 1.27, u * .07, u * .09, '#d99c74'); el(u * .36, -u * 1.27, u * .07, u * .09, '#d99c74');
-    c.beginPath(); c.ellipse(0, -u * 1.33, u * .365, u * .34, 0, 0, 7); c.fillStyle = '#3a2418'; c.fill(); rr(-u * .2, -u * 1.1, u * .4, u * .12, u * .05, '#e8b088');
+    c.beginPath(); c.ellipse(0, -u * 1.33, u * .365, u * .34, 0, 0, 7); c.fillStyle = '#3a2418'; c.fill();
     c.beginPath(); c.ellipse(0, -u * 1.42, u * .39, u * .33, 0, Math.PI, 0); c.fillStyle = T.cap[0]; c.fill(); c.beginPath(); c.ellipse(0, -u * 1.41, u * .39, u * .13, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, -u * 1.34, u * .27, u * .13, 0, 0, Math.PI); c.fillStyle = T.cap[1]; c.fill(); el(0, -u * 1.75, u * .06, u * .04, T.cap[1]);
     if (bad > 0) for (let i = 0; i < 3; i++) { const q = i * 2.1 + performance.now() / 180; c.fillStyle = '#ffd43b'; c.font = '700 ' + u * .3 + 'px sans-serif'; c.textAlign = 'center'; c.fillText('★', Math.cos(q) * u * .5, -u * 1.95 + Math.sin(q) * u * .14); }
     c.restore();
@@ -56,7 +105,10 @@ function Yol(cv) {
     const cur = Math.round(to), I = Math.floor(pos + .35);
     for (let i = b; i >= Math.floor(pos) - 6; i--) {
       for (const s of [-1, 1]) { const r = rnd(i * 9.1 + s), x = px(i) + s * (2.6 + r * 1.2), z = i * G + .3; if (i % 10 === 0) { if (s > 0 && i > 0 && i !== goal) { sign(px(i) + 1.75, z, i); } continue; }
-        if (i % 7 === 3 && s < 0) house(i, x - .5, z); else if (r > .3) tree(x, z, .8 + rnd(i * 4 + s) * .5, rnd(i * 2.3 + s)); else { const q = P(x - s * .5, 0, z); el(q[0], q[1] - q[2] * .06, q[2] * .22, q[2] * .16, T.rock); } }
+        const kind = carAt(i, s);
+        if (kind) { const near = [px(i - 1), px(i), px(i + 1)]; car(kind, s < 0 ? Math.min(...near) - 2.3 : Math.max(...near) + 2.3, i * G, s * .42); }
+        else if (nearCar(i, s)) continue;
+        else if (i % 7 === 3 && s < 0) house(i, x - .5, z); else if (r > .3) tree(x, z, .8 + rnd(i * 4 + s) * .5, rnd(i * 2.3 + s)); else { const q = P(x - s * .5, 0, z); el(q[0], q[1] - q[2] * .06, q[2] * .22, q[2] * .16, T.rock); } }
       if (i >= 0 && i <= Math.max(goal, cur)) {
         const x = px(i), z = i * G, e = errs.has(i), done = i <= cur, col = e ? ['#e2371f', '#9c1f0e'] : i % 10 === 0 && !done ? T.ten : done ? T.done : T.todo;
         slab(x, z, .72, .45, T.h, col[0], col[1]);
