@@ -133,7 +133,7 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
 <body>
 <section id="splash" aria-label="Açılış">
  <img src="simge-192.png?v=5" alt="">
- <video id="svid" src="acilis.mp4?v=6" poster="acilis.jpg?v=6" muted playsinline autoplay preload="auto"></video>
+ <video id="svid" src="acilis.mp4?v=6" poster="acilis.jpg?v=6" playsinline preload="auto"></video>
  <div class="row"><button id="ssound">Sesi aç</button><button id="sskip">Geç</button></div>
 </section>
 <div id="app">
@@ -549,9 +549,12 @@ function maybeOnboard(){if(!cfg().setup&&ls.get(OBK)!=='1')openOnboard()}
   v.addEventListener('ended',end);v.addEventListener('error',end);
   v.addEventListener('timeupdate',()=>{if(v.currentTime>=10)end()});
   setTimeout(end,12000);
-  v.play?.().catch(()=>{});
+  // sound first: Chrome lets an app that is on the home screen play with sound; elsewhere fall back to muted
+  const sync=()=>{$('ssound').textContent=v.muted?'Sesi aç':'Sesi kapat'};
+  v.muted=false;
+  Promise.resolve(v.play?.()).then(sync).catch(()=>{v.muted=true;sync();v.play?.().catch(()=>{})});
   $('sskip').onclick=end;
-  $('ssound').onclick=()=>{v.muted=!v.muted;$('ssound').textContent=v.muted?'Sesi aç':'Sesi kapat';v.play?.().catch(()=>{})};
+  $('ssound').onclick=()=>{v.muted=!v.muted;sync();v.play?.().catch(()=>{})};
  }
 }
 render();
