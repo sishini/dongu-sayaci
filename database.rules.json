@@ -7,7 +7,7 @@
       "cycles": {
         "$id": {
           ".write": true,
-          ".validate": "!newData.exists() || (newData.hasChildren(['t', 'v']) && newData.child('t').isNumber() && newData.child('v').isNumber() && newData.child('v').val() >= 0 && newData.child('v').val() <= 3)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['t', 'v']) && newData.child('t').isNumber() && newData.child('v').isNumber() && newData.child('v').val() >= 0 && newData.child('v').val() <= 7)",
           "t": { ".validate": "newData.isNumber()" },
           "v": { ".validate": "newData.isNumber()" },
           "e": { ".validate": "newData.isNumber()" },
@@ -21,6 +21,10 @@
         "names": { "$i": { ".validate": "newData.isString() && newData.val().length <= 20" } },
         "base": { ".validate": "newData.isNumber()" },
         "target": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "title": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "unit": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "count": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8" },
+        "setup": { ".validate": "newData.isBoolean()" },
         "$other": { ".validate": false }
       },
       "$other": { ".validate": false }

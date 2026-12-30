@@ -322,7 +322,10 @@ async function flush(){
   const o=queue[0];
   try{
    const r=await fetch(DB+'/'+ROOT+'/'+o.p+'.json',{method:o.m,headers:{'Content-Type':'application/json'},body:o.m==='DELETE'?undefined:JSON.stringify(o.d)});
-   if(r.status===401||r.status===403){queue.shift();saveLocal();toast('Bu kayda izin verilmedi.');continue}
+   if(r.status===401||r.status===403){
+    // older database rules only know names, base and target: save those, drop the rest
+    if(o.p==='cfg'&&o.d&&'setup' in o.d){const {names,base,target}=o.d;queue[0]={m:o.m,p:o.p,d:{names,base,target}};saveLocal();toast('Sayı, hedef ve araç adları kaydedildi. Test adı ve birim için veritabanı kuralları yenilenmeli.');continue}
+    queue.shift();saveLocal();toast('Bu kayda izin verilmedi.');continue}
    if(!r.ok)throw 0;
    server=applyOp(server,o);queue.shift();saveLocal();
   }catch(e){status('wait');break}
@@ -426,7 +429,7 @@ $('errs').onclick=e=>{
 };
 
 // settings
-let sn=4;
+let sn=4,sWas=0;
 function drawNames(keep){
  const old=keep||[...document.querySelectorAll('#s_names input')].map(i=>i.value);
  $('s_n').textContent=sn;
@@ -434,7 +437,7 @@ function drawNames(keep){
  $('s_minus').disabled=sn<=1;$('s_plus').disabled=sn>=MAXV;
 }
 $('gear').onclick=()=>{
- const c=cfg();$('s_title').value=c.title;$('s_unit').value=c.unit;$('s_target').value=c.target;$('s_count').value=total();
+ const c=cfg();$('s_title').value=c.title;$('s_unit').value=c.unit;$('s_target').value=c.target;$('s_count').value=sWas=total();
  sn=c.count;drawNames(c.names);$('sdlg').showModal();
 };
 $('s_minus').onclick=()=>{if(sn>1){sn--;drawNames()}};
@@ -443,9 +446,11 @@ const readNames=()=>[...document.querySelectorAll('#s_names input')].map((inp,i)
 $('sf').addEventListener('submit',ev=>{
  if(ev.submitter?.value!=='ok')return;
  const c=cfg(),n=parseInt($('s_count').value,10),t=parseInt($('s_target').value,10);
- saveCfg({title:$('s_title').value.trim().slice(0,40)||'Döngü sayacı',unit:$('s_unit').value.trim().slice(0,20)||'döngü',count:sn,names:readNames(),base:n>=0?n-sorted().length:c.base,target:t>0?t:c.target});
+ saveCfg({title:$('s_title').value.trim().slice(0,40)||'Döngü sayacı',unit:$('s_unit').value.trim().slice(0,20)||'döngü',count:sn,names:readNames(),base:baseFor(n,sWas),target:t>0?t:c.target});
  toast('Ayarlar kaydedildi');
 });
+// an untouched count keeps the base, so presses made elsewhere meanwhile are not lost
+function baseFor(n,was){return n>=0&&n!==was?n-sorted().length:cfg().base}
 function saveCfg(o){op('PUT','cfg',{...o,setup:true})}
 $('redo').onclick=()=>{$('sdlg').close();openOnboard()};
 $('exp').onclick=()=>{
@@ -500,7 +505,7 @@ for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=
 // onboarding: 3 steps, shown once (or again from Ayarlar)
 let ob={step:0,title:'',unit:'',target:600,count:4,names:[],done:0};
 function openOnboard(){
- const c=cfg();ob={step:0,title:c.title,unit:c.unit,target:c.target,count:c.count,names:c.names.slice(),done:total()};
+ const c=cfg();ob={step:0,title:c.title,unit:c.unit,target:c.target,count:c.count,names:c.names.slice(),done:total(),was:total()};
  $('ob').classList.add('show');drawOb();
 }
 function grabOb(){
@@ -535,7 +540,7 @@ $('obBack').onclick=()=>{if(!ob.step){ls.set(OBK,'1');$('ob').classList.remove('
 $('obNext').onclick=()=>{
  grabOb();
  if(ob.step<2){ob.step++;drawOb();return}
- saveCfg({title:ob.title,unit:ob.unit,count:ob.count,names:ob.names.slice(0,ob.count),base:ob.done-sorted().length,target:ob.target});
+ saveCfg({title:ob.title,unit:ob.unit,count:ob.count,names:ob.names.slice(0,ob.count),base:baseFor(ob.done,ob.was),target:ob.target});
  ls.set(OBK,'1');veh=0;saveLocal();$('ob').classList.remove('show');toast('Hazır, sayabilirsin.');
 };
 function maybeOnboard(){if(!cfg().setup&&ls.get(OBK)!=='1')openOnboard()}
