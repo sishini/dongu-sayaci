@@ -121,10 +121,21 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
 .days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px;text-align:center;font-size:12px;color:var(--mut)}
 .days .col{display:flex;flex-direction:column-reverse;border-radius:6px;overflow:hidden;min-height:4px;background:var(--line)}
 .days .col i{display:block}
+#splash{position:fixed;inset:0;z-index:20;background:#0b1433;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));transition:opacity .3s}
+#splash.hide{opacity:0;pointer-events:none}
+#splash img{width:72px;height:72px;border-radius:18px;object-fit:cover}
+#splash video{width:100%;max-width:520px;max-height:60dvh;border-radius:16px;background:#000;object-fit:contain}
+#splash .row{width:100%;max-width:520px}
+#splash .row button{background:rgba(255,255,255,.14);color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<section id="splash" aria-label="Açılış">
+ <img src="simge-192.png?v=4" alt="">
+ <video id="svid" src="acilis.mp4" poster="acilis.jpg" muted playsinline autoplay preload="auto"></video>
+ <div class="row"><button id="ssound">Sesi aç</button><button id="sskip">Geç</button></div>
+</section>
 <div id="app">
  <div id="banner"></div>
  <header>
@@ -528,6 +539,21 @@ $('obNext').onclick=()=>{
 };
 function maybeOnboard(){if(!cfg().setup&&ls.get(OBK)!=='1')openOnboard()}
 
+// opening video: the first 10 s, once per launch, muted until tapped
+{
+ const sp=$('splash'),v=$('svid');
+ const end=()=>{sp.classList.add('hide');try{v.pause()}catch(e){}setTimeout(()=>sp.remove(),350)};
+ let seen=false;try{seen=sessionStorage.getItem('acilis')==='1';sessionStorage.setItem('acilis','1')}catch(e){}
+ if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches)sp.remove();
+ else{
+  v.addEventListener('ended',end);v.addEventListener('error',end);
+  v.addEventListener('timeupdate',()=>{if(v.currentTime>=10)end()});
+  setTimeout(end,12000);
+  v.play?.().catch(()=>{});
+  $('sskip').onclick=end;
+  $('ssound').onclick=()=>{v.muted=!v.muted;$('ssound').textContent=v.muted?'Sesi aç':'Sesi kapat';v.play?.().catch(()=>{})};
+ }
+}
 render();
 if(loaded)maybeOnboard();
 listen();flush();
