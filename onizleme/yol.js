@@ -32,53 +32,34 @@ function Yol(cv) {
     box(x, z, w, d, h, col[0], col[1], col[2]);
     { const R = '#c94f3a', q = 1.75; poly([P(x - w - .1, h, z - d - .1), P(x + w + .1, h, z - d - .1), P(x + w + .1, q, z), P(x - w - .1, q, z)], R); poly([P(x - w - .1, q, z), P(x + w + .1, q, z), P(x + w + .1, h, z + d), P(x - w - .1, h, z + d)], '#a53d2b'); const A = P(x - .2, 0, z - d), B = P(x + .2, .65, z - d); c.fillStyle = '#6b3b22'; c.fillRect(A[0], B[1], B[0] - A[0], A[1] - B[1]); }
   }
-  // Yol kenarındaki arabalar (modelleri arabalar.js'te). Işık soldan, yukarıdan ve önden gelir.
-  const rgb = {}, tone = (h, m) => { const q = rgb[h] || (rgb[h] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), d = T.dim || 0, n = [22, 36, 58]; return 'rgb(' + q.map((v, i) => Math.round(Math.min(255, v * m) * (1 - d) + n[i] * d)) + ')'; };
-  function paintCar(kind, x, z, yaw, K = .74) {
-    const sn = Math.sin(yaw), cs = Math.cos(yaw), at = v => P(x + (v[0] * cs + v[2] * sn) * K, v[1] * K, z + (v[0] * sn - v[2] * cs) * K);
-    const base = P(x, 0, z), u = base[2]; if (base[0] < -u * 1.7 || base[0] > W + u * 1.7 || base[1] < sky * .72 || base[1] - u * 2.4 > floor) return false;
-    poly([[-1.05, 2.25], [1.05, 2.25], [1.05, -2.25], [-1.05, -2.25]].map(([a, l]) => at([a, 0, l])), T.shade);
-    c.lineJoin = 'round'; c.lineCap = 'round';
-    // görünen yüzleri seç, aynı renkte art arda gelenleri tek seferde boya
-    const seen = [];
-    for (const o of Araba(kind)) {
-      if (o.min && u < o.min) continue;
-      const q = o.p.map(at);
-      if (o.w) { seen.push({ q, f: tone(o.f, 1), w: o.w * K * u }); continue; }
-      let A = 0; for (let i = 0; i < q.length; i++) { const n = q[(i + 1) % q.length]; A += q[i][0] * n[1] - n[0] * q[i][1]; } if (A >= 0) continue;
-      let f; if (o.lamp && T.dim) f = '#ffe9a0'; else if (o.n) { const nx = o.n[0] * cs + o.n[2] * sn, nz = o.n[2] * cs - o.n[0] * sn, d = Math.max(0, -nx * .3 + o.n[1] * .72 + nz * .5); f = tone(o.f, .74 + Math.round(d * 24) / 24 * .34); } else f = tone(o.f, 1);
-      seen.push({ q, f, body: o.n && o.f });
-    }
-    const trace = q => { q.forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); };
-    for (let i = 0; i < seen.length;) {
-      const o = seen[i]; c.beginPath();
-      if (o.w) { trace(o.q); c.strokeStyle = o.f; c.lineWidth = o.w; c.stroke(); i++; continue; }
-      if (o.body && (!i || seen[i - 1].body !== o.body)) { for (let j = i; j < seen.length && seen[j].body === o.body; j++) { trace(seen[j].q); c.closePath(); } c.fillStyle = tone(o.body, .95); c.fill(); c.beginPath(); } // astar: yüzlerin arasından arka plan sızmasın
-      for (; i < seen.length && seen[i].f === o.f && !seen[i].w && seen[i].body === o.body; i++) { trace(seen[i].q); c.closePath(); }
-      c.fillStyle = o.f; c.fill();
-    }
-    return true;
-  }
-  // her on taşta bir solda, bir sağda; model her onlukta yer değiştirir
-  const carAt = (i, s) => { const m = ((i % 10) + 10) % 10; return m === (s < 0 ? 3 : 6) && i > 0 ? (Math.floor(i / 10) % 2 ? s > 0 : s < 0) ? 'van' : 'suv' : ''; };
-  // Araba çizimi ağır olduğu için her taştan görünüşü bir kez resme çizilir; zıplarken iki komşu resim arasında geçilir.
-  const pics = new Map();
+  // Yol kenarındaki arabalar (3B modeller, arabalar.js). Her on taşta bir solda, bir sağda; üç model sırayla gelir.
+  const TURLER = ['van', 'suv', 'kamyonet'], arabalar = Arabalar(() => { pics.clear(); if (t0 && !raf) { draw(0, 0, 0); warm(); } });
+  const carAt = (i, s) => i > 0 && i % 10 === (s < 0 ? 3 : 6) ? TURLER[(Math.floor(i / 10) * 2 + (s > 0 ? 1 : 0)) % 3] : '';
   const camAt = p => { const i = Math.floor(p), f = p - i, sm = j => (px(j - 1) + px(j) * 2 + px(j + 1)) / 4; return { x: (sm(i) * (1 - f) + sm(i + 1) * f) * .75, z: p * G }; };
-  const spot = (i, s) => { const near = [px(i - 1), px(i), px(i + 1)]; return s < 0 ? Math.min(...near) - 2.3 : Math.max(...near) + 2.3; };
+  const KUTU = { van: [1.0, 2.2, 1.95], suv: [1.1, 2.3, 1.75], kamyonet: [1.15, 2.75, 2.1] };
+  const yeri = (i, s, kind) => { const n = kind === 'kamyonet' ? 2 : 1; let x = px(i); for (let j = i - n; j <= i + n; j++) x = s < 0 ? Math.min(x, px(j)) : Math.max(x, px(j)); return x + s * 2.3; };
+  // Her taştan görünüş bir kez 3B çizilip saklanır; zıplarken iki komşu görünüş arasında geçilir. Yavaş telefonda da takılmasın diye.
+  const pics = new Map();
   function pic(i, s, p) {
     const key = i + '|' + s + '|' + p; if (pics.has(key)) return pics.get(key);
-    const cam0 = cam, c0 = c, x = spot(i, s), z = i * G; cam = camAt(p); const b = P(x, 0, z), u = b[2];
-    const X = Math.floor((b[0] - u * 2.1) * k), Y = Math.floor((b[1] - u * 2.2) * k), im = document.createElement('canvas'); im.width = Math.ceil(u * 4.2 * k); im.height = Math.ceil(u * 4.4 * k);
-    c = im.getContext('2d'); c.setTransform(k, 0, 0, k, -X, -Y); const ok = paintCar(carAt(i, s), x, z, s * .42); cam = cam0; c = c0;
-    const o = ok ? { im, u, dx: X / k - b[0], dy: Y / k - b[1] } : null; if (pics.size > 40) pics.delete(pics.keys().next().value); pics.set(key, o); return o;
+    const kind = carAt(i, s), x = yeri(i, s, kind), z = i * G, yon = s * .42, K = .74, sn = Math.sin(yon) * K, cs = Math.cos(yon) * K, [a, l, h] = KUTU[kind], cam0 = cam; cam = camAt(p);
+    const b = P(x, 0, z); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, o = null;
+    for (const m of [-a, a + .5]) for (const q of [-l - .4, l + .4]) for (const y of [0, h * K]) { const v = P(x + m * cs + q * sn, y, z + m * sn - q * cs); x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
+    x0 = Math.floor(Math.max(x0, -W * .25)); y0 = Math.floor(y0); x1 = Math.min(x1, W * 1.25); y1 = Math.min(y1, floor + 160);
+    if (x1 - x0 > 2 && y1 - y0 > 2 && y1 > sky * .72 && (z - cam.z + 4.6) * C + 6.1 * S > 3) {
+      const [w, r] = arabalar.ciz(kind, { kam: { x: cam.x, y: 6.1, z: cam.z - 4.6, egim: TH }, F, ox: W / 2 - x0, oy: CY - y0, en: x1 - x0, boy: y1 - y0, k, x, z, yon, olcek: K, aksam: T.dim ? 1 : 0 });
+      const im = document.createElement('canvas'); im.width = w; im.height = r; im.getContext('2d').drawImage(arabalar.tuval, 0, 0, w, r, 0, 0, w, r); o = { im, u: b[2], dx: x0 - b[0], dy: y0 - b[1] };
+    }
+    cam = cam0; if (pics.size > 24) pics.delete(pics.keys().next().value); pics.set(key, o); return o;
   }
-  function car(i, s) {
-    const j = Math.floor(pos), f = pos - j, b = P(spot(i, s), 0, i * G), put = (o, a) => { if (!o) return; const q = b[2] / o.u; c.globalAlpha = a; c.drawImage(o.im, b[0] + o.dx * q, b[1] + o.dy * q, o.im.width / k * q, o.im.height / k * q); c.globalAlpha = 1; };
+  function car(i, s, kind) {
+    if (!arabalar.hazir) return;
+    const j = Math.floor(pos), f = pos - j, b = P(yeri(i, s, kind), 0, i * G), put = (o, a) => { if (!o) return; const q = b[2] / o.u; c.globalAlpha = a; c.drawImage(o.im, b[0] + o.dx * q, b[1] + o.dy * q, o.im.width / k * q, o.im.height / k * q); c.globalAlpha = 1; };
     const A = pic(i, s, j), B = f > .001 ? pic(i, s, j + 1) : null; put(A || B, 1); if (A && B) put(B, f);
   }
-  // sıradaki taşın resimlerini boş vakitte hazırla ki basınca takılmasın
-  let wt = 0; const warm = () => { clearTimeout(wt); wt = setTimeout(() => { const p = to + 1, q = []; for (let i = p - 6; i < p + 26; i++) for (const s of [-1, 1]) if (carAt(i, s)) q.push([i, s]); const step = () => { const v = q.pop(); if (!v || raf) return; pic(...v, p); wt = setTimeout(step, 0); }; step(); }, 60); };
-  const nearCar = (i, s) => { for (let q = -2; q <= 3; q++) if (carAt(i + q, s)) return true; return false; };
+  // sıradaki taşın görünüşlerini boş vakitte hazırla
+  let wt = 0; const warm = () => { clearTimeout(wt); if (still.matches) return; wt = setTimeout(() => { const p = to + 1, q = []; for (let i = p - 6; i < p + 26; i++) for (const s of [-1, 1]) if (carAt(i, s)) q.push([i, s]); const step = () => { const v = q.pop(); if (!v || raf || !arabalar.hazir) return; pic(...v, p); wt = setTimeout(step, 0); }; step(); }, 60); };
+  const nearCar = (i, s) => { for (let q = -3; q <= 3; q++) { const t = carAt(i + q, s); if (t && (t === 'kamyonet' || q > -3)) return true; } return false; };
   function cone(x, z) { const b = P(x, .1, z), u = b[2] * .42; el(b[0], b[1], u * .62, u * .26, '#8f1d10'); c.beginPath(); c.moveTo(b[0] - u * .42, b[1]); c.quadraticCurveTo(b[0], b[1] + u * .25, b[0] + u * .42, b[1]); c.lineTo(b[0] + u * .08, b[1] - u * 1.15); c.lineTo(b[0] - u * .08, b[1] - u * 1.15); c.fillStyle = '#ff5a2c'; c.fill(); c.beginPath(); c.moveTo(b[0] - u * .29, b[1] - u * .4); c.lineTo(b[0] + u * .29, b[1] - u * .4); c.lineTo(b[0] + u * .19, b[1] - u * .7); c.lineTo(b[0] - u * .19, b[1] - u * .7); c.fillStyle = '#fff'; c.fill(); }
   function sign(x, z, n) { const a = P(x, 0, z), b = P(x, 1.25, z), u = a[2]; c.fillStyle = '#5a4634'; c.fillRect(a[0] - u * .05, b[1], u * .1, a[1] - b[1]); rr(b[0] - u * .55, b[1] - u * .3, u * 1.1, u * .58, u * .1, '#fff'); c.fillStyle = '#14212b'; c.font = '800 ' + u * .42 * Math.min(1, 3 / String(n).length) + 'px ' + T.font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, b[0], b[1] + u * .01); }
   // Maykıl, arkadan
@@ -106,7 +87,7 @@ function Yol(cv) {
     for (let i = b; i >= Math.floor(pos) - 6; i--) {
       for (const s of [-1, 1]) { const r = rnd(i * 9.1 + s), x = px(i) + s * (2.6 + r * 1.2), z = i * G + .3; if (i % 10 === 0) { if (s > 0 && i > 0 && i !== goal) { sign(px(i) + 1.75, z, i); } continue; }
         const kind = carAt(i, s);
-        if (kind) car(i, s);
+        if (kind) car(i, s, kind);
         else if (nearCar(i, s)) continue;
         else if (i % 7 === 3 && s < 0) house(i, x - .5, z); else if (r > .3) tree(x, z, .8 + rnd(i * 4 + s) * .5, rnd(i * 2.3 + s)); else { const q = P(x - s * .5, 0, z); el(q[0], q[1] - q[2] * .06, q[2] * .22, q[2] * .16, T.rock); } }
       if (i >= 0 && i <= Math.max(goal, cur)) {
@@ -132,7 +113,7 @@ function Yol(cv) {
     set(n, es, tg, isErr) {
       const first = !t0; errs = new Set(es); goal = tg;
       if (n === to && !first) { if (!raf) draw(0, 0, 0); return; }
-      if (first || still.matches || Math.abs(n - to) > 3) { cancelAnimationFrame(raf); raf = 0; t0 = 1; pos = from = to = n; bad = 0; draw(0, 0, 0); if (!still.matches) warm(); return; }
+      if (first || still.matches || Math.abs(n - to) > 3) { cancelAnimationFrame(raf); raf = 0; t0 = 1; pos = from = to = n; bad = 0; draw(0, 0, 0); warm(); return; }
       from = pos; bad = isErr && n > to ? 1 : 0; to = n; t0 = performance.now(); dur = 430;
       if (!raf) raf = requestAnimationFrame(tick);
     },
