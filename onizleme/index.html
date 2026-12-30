@@ -96,6 +96,28 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
 #ob .body{flex:1}
 #ob .row{margin-top:24px}
 #banner{background:#ffe08a;color:#3a2a00;font-size:13px;padding:6px 12px;border-radius:10px;margin-bottom:6px;display:none}
+.att{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin-top:12px;border:1px dashed var(--line);border-radius:14px;font-weight:600;cursor:pointer}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs img,.thumbs video,.thumbs .vid{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--line)}
+.thumbs button{padding:0;border-radius:10px;min-height:0;border:0}
+.vid{display:grid;place-items:center;font-size:12px;font-weight:700}
+#vdlg .sheet img,#vdlg .sheet video{width:100%;max-height:70dvh;object-fit:contain;border-radius:12px;background:#000}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.tiles div{background:var(--bg);border-radius:14px;padding:12px}
+.tiles b{display:block;font-size:26px;font-variant-numeric:tabular-nums;line-height:1.1}
+.tiles span{font-size:13px;color:var(--mut)}
+.pie{display:flex;align-items:center;gap:16px;margin-top:12px;background:var(--bg);border-radius:14px;padding:12px}
+.pie .d{width:96px;height:96px;border-radius:50%;flex:none;display:grid;place-items:center}
+.pie .d i{width:58px;height:58px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:15px}
+.key{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+.key s{width:12px;height:12px;border-radius:3px;display:inline-block}
+.hb{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.5em;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.hb .t{height:14px;background:var(--line);border-radius:7px;overflow:hidden;display:flex}
+.hb .t i{display:block;height:100%}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:110px;margin-top:10px}
+.days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px;text-align:center;font-size:12px;color:var(--mut)}
+.days .col{display:flex;flex-direction:column-reverse;border-radius:6px;overflow:hidden;min-height:4px;background:var(--line)}
+.days .col i{display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -141,6 +163,10 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
  <label for="en">Not (isteğe bağlı)</label>
  <input id="en" maxlength="80" placeholder="Örn. ekran açılmadı" autocomplete="off">
  <div class="chips" id="echips"></div>
+ <label class="att" for="emedia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotoğraf / video ekle</label>
+ <input type="file" id="emedia" accept="image/*,video/*" multiple hidden>
+ <div class="thumbs" id="ethumbs"></div>
+ <p class="m" style="margin:8px 0 0">Fotoğraf ve videolar sadece bu telefonda kalır, ortak sayaca ya da başkasına gitmez.</p>
  <div class="row"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri" style="background:var(--err)" autofocus>Hatayı kaydet</button></div>
 </form></dialog>
 
@@ -177,11 +203,22 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
 <!-- report -->
 <dialog id="rdlg"><div class="sheet">
  <div class="grab"></div>
- <h2>Bugünün raporu</h2>
- <textarea id="rtxt" rows="11" aria-label="Rapor metni"></textarea>
+ <h2 id="rhead">Bugünün raporu</h2>
+ <div class="tiles" id="rtiles"></div>
+ <div class="pie" id="rpie"></div>
+ <h3 id="rvehH">Araç bazında (bugün)</h3>
+ <div id="rveh"></div>
+ <h3>Son 7 gün</h3>
+ <div class="days" id="rdays"></div>
+ <div class="key" style="margin-top:8px"><s style="background:var(--acc)"></s>sorunsuz <s style="background:var(--err);margin-left:10px"></s>hata</div>
+ <h3>Rapor metni</h3>
+ <textarea id="rtxt" rows="9" aria-label="Rapor metni" style="margin-top:8px"></textarea>
  <div class="row"><button class="sec" id="rclose">Kapat</button><button class="pri" id="rcopy">Kopyala</button></div>
  <p class="m" id="rnote"></p>
 </div></dialog>
+
+<!-- media viewer -->
+<dialog id="vdlg"><div class="sheet"><div class="grab"></div><div id="vbody"></div><div class="row"><button class="sec" id="vclose">Kapat</button></div></div></dialog>
 
 <!-- onboarding -->
 <section id="ob" aria-label="İlk kurulum"><div class="in">
@@ -235,6 +272,17 @@ const vn=i=>cfg().names[i]||('Araç '+(i+1));
 const fmt=t=>{const d=new Date(t);return d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})};
 const hm=t=>new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
 const buzz=ms=>{try{navigator.vibrate?.(ms)}catch(e){}};
+
+// photos and videos of an error: kept only on this phone (IndexedDB), never sent
+const MDB='dongu-medya'+(online?'':'-onizleme');
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open(MDB,1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'k',autoIncrement:true}).createIndex('cid','cid');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+async function addMedia(cid,files){const d=await idb();await new Promise((ok,no)=>{const tx=d.transaction('m','readwrite');for(const f of files)tx.objectStore('m').add({cid,type:f.type,blob:f,t:Date.now()});tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}
+async function allMedia(){try{const d=await idb();return await new Promise((ok,no)=>{const r=d.transaction('m').objectStore('m').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){return[]}}
+const urls=[];const urlOf=b=>{const u=URL.createObjectURL(b);urls.push(u);return u};
+const freeUrls=()=>{while(urls.length)URL.revokeObjectURL(urls.pop())};
+const thumb=(m,i)=>m.type.startsWith('video')?`<button type="button" data-k="${i}" aria-label="Videoyu aç"><span class="vid">▶ video</span></button>`:`<button type="button" data-k="${i}" aria-label="Fotoğrafı aç"><img src="${urlOf(m.blob)}" alt=""></button>`;
+function openMedia(m){$('vbody').innerHTML=m.type.startsWith('video')?`<video src="${urlOf(m.blob)}" controls playsinline></video>`:`<img src="${urlOf(m.blob)}" alt="Hata fotoğrafı">`;$('vdlg').showModal()}
+$('vclose').onclick=()=>$('vdlg').close();
 
 // toast with one action
 let tt=null;
@@ -311,6 +359,7 @@ function add(e,note){
  const id=uid(),data={t,v:veh,e:e?1:0,note:note||''};
  op('PUT','cycles/'+id,data);buzz(e?[30,60,30]:25);
  toast((e?'Hata kaydedildi':'+1 · '+vn(veh))+' · '+total(),'Geri al',()=>{op('DELETE','cycles/'+id);toast('Geri alındı')});
+ return id;
 }
 $('plus').onclick=()=>add(false);
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;veh=+b.dataset.i;saveLocal();render();buzz(10)};
@@ -318,10 +367,18 @@ $('err').onclick=()=>{
  $('en').value='';$('eveh').textContent=vn(veh)+' · '+(total()+1)+'. '+cfg().unit;
  const notes=[...new Set(sorted().filter(x=>x.e&&x.note).reverse().map(x=>x.note))].slice(0,4);
  $('echips').innerHTML=notes.map(t=>`<button type="button" data-n="${esc(t)}">${esc(t)}</button>`).join('');
- $('edlg').showModal();
+ pend=[];drawPend();$('edlg').showModal();
 };
 $('echips').onclick=e=>{const b=e.target.closest('button');if(b)$('en').value=b.dataset.n};
-$('ef').addEventListener('submit',ev=>{if(ev.submitter?.value==='ok')add(true,$('en').value.trim().slice(0,80))});
+let pend=[];
+function drawPend(){$('ethumbs').innerHTML=pend.map((f,i)=>f.type.startsWith('video')?`<span class="vid">▶ video</span>`:`<img src="${urlOf(f)}" alt="Seçilen fotoğraf ${i+1}">`).join('')}
+$('emedia').onchange=()=>{for(const f of $('emedia').files)if(f.size<=80e6)pend.push(f);else toast('Bu video çok büyük (80 MB üstü).');$('emedia').value='';drawPend()};
+$('ef').addEventListener('submit',ev=>{
+ if(ev.submitter?.value!=='ok')return;
+ const id=add(true,$('en').value.trim().slice(0,80));
+ if(id&&pend.length){const files=pend;addMedia(id,files).then(()=>toast('Hata ve '+files.length+' dosya kaydedildi','Geri al',()=>op('DELETE','cycles/'+id))).catch(()=>toast('Dosyalar kaydedilemedi, telefon izin vermedi.'))}
+ pend=[];
+});
 $('undo').onclick=()=>{
  const x=sorted().pop();if(!x)return;
  op('DELETE','cycles/'+x.id);
@@ -329,16 +386,19 @@ $('undo').onclick=()=>{
 };
 
 // logs
-function renderLogs(){
+let shown=[];
+async function renderLogs(){
+ freeUrls();const media=await allMedia();shown=media;
  const L=numbered(),errs=L.filter(x=>x.e);
  $('ecount').textContent=errs.length?'('+errs.length+')':'';
- $('errs').innerHTML=errs.length?errs.slice().reverse().map(x=>`<li><span><span class="e">${x.n}. · ${esc(vn(x.v))}</span><br><span class="m">${esc(x.note)} ${fmt(x.t)}</span></span><button data-id="${esc(x.id)}" class="danger">Sil</button></li>`).join(''):'<li class="m">Henüz hata yok</li>';
+ $('errs').innerHTML=errs.length?errs.slice().reverse().map(x=>`<li><span><span class="e">${x.n}. · ${esc(vn(x.v))}</span><br><span class="m">${esc(x.note)} ${fmt(x.t)}</span>${media.some(m=>m.cid===x.id)?`<span class="thumbs">${media.map((m,i)=>m.cid===x.id?thumb(m,i):'').join('')}</span>`:''}</span><button data-id="${esc(x.id)}" class="danger">Sil</button></li>`).join(''):'<li class="m">Henüz hata yok</li>';
  $('log').innerHTML=L.length?L.slice(-15).reverse().map(x=>`<li><span${x.e?' class="e"':''}>${x.n}. · ${esc(vn(x.v))}${x.e?' · hata':''}</span><span class="m">${fmt(x.t)}</span></li>`).join(''):'<li class="m">Henüz kayıt yok</li>';
 }
 $('logs').onclick=()=>{renderLogs();$('ldlg').showModal()};
 $('lclose').onclick=()=>$('ldlg').close();
 $('errs').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.k!==undefined){openMedia(shown[+b.dataset.k]);return}
  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Emin misin?';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Sil'}},3000);return}
  op('PATCH','cycles/'+b.dataset.id,{e:0,note:''});renderLogs();toast('Hata işareti kalktı, döngü sayıda kaldı.');
 };
@@ -383,20 +443,33 @@ $('file').onchange=async()=>{
  $('file').value='';
 };
 
-// report
-function report(){
- const c=cfg(),today=new Date().toDateString(),L=numbered(),T=L.filter(x=>new Date(x.t).toDateString()===today);
- const errs=T.filter(x=>x.e),n=total(),tg=c.target;
+// report: a panel for today, then the text to paste
+const dayKey=t=>new Date(t).toDateString();
+async function report(){
+ const c=cfg(),L=numbered(),today=dayKey(Date.now()),T=L.filter(x=>dayKey(x.t)===today);
+ const errs=T.filter(x=>x.e),ok=T.length-errs.length,n=total(),tg=c.target,rate=T.length?Math.round(errs.length/T.length*100):0;
+ const media=await allMedia(),withMedia=errs.filter(x=>media.some(m=>m.cid===x.id)).length;
+ $('rhead').textContent='Bugün · '+new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
+ $('rtiles').innerHTML=[[T.length,'bugün yapılan'],[errs.length,'bugün hata'],['%'+rate,'hata oranı'],[n+' / '+tg,'toplam']].map(([v,l])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+ const deg=T.length?errs.length/T.length*360:0;
+ $('rpie').innerHTML=`<div class="d" role="img" aria-label="Bugün ${ok} sorunsuz, ${errs.length} hata" style="background:${T.length?`conic-gradient(var(--err) 0 ${deg}deg,var(--acc) ${deg}deg 360deg)`:'var(--line)'}"><i>${T.length}</i></div><div><div class="key"><s style="background:var(--acc)"></s>Sorunsuz: <b>${ok}</b></div><div class="key"><s style="background:var(--err)"></s>Hata: <b>${errs.length}</b></div><div class="key m">Kalan: ${Math.max(0,tg-n)} ${esc(c.unit)}</div></div>`;
+ const pv=c.names.map((nm,i)=>({nm,a:T.filter(x=>x.v===i).length,e:T.filter(x=>x.v===i&&x.e).length})),mx=Math.max(1,...pv.map(x=>x.a));
+ $('rvehH').style.display=$('rveh').style.display=c.count>1?'':'none';
+ $('rveh').innerHTML=pv.map(x=>`<div class="hb"><span>${esc(x.nm)}</span><span class="t"><i style="width:${(x.a-x.e)/mx*100}%;background:var(--acc)"></i><i style="width:${x.e/mx*100}%;background:var(--err)"></i></span><b>${x.a}</b></div>`).join('');
+ const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-6+i);const k=d.toDateString(),D=L.filter(x=>dayKey(x.t)===k);return {lab:d.toLocaleDateString('tr-TR',{weekday:'short'}),a:D.length,e:D.filter(x=>x.e).length}});
+ const dm=Math.max(1,...days.map(d=>d.a));
+ $('rdays').innerHTML=days.map((d,i)=>`<div><span>${d.a||''}</span><span class="col" style="height:${Math.max(4,d.a/dm*80)}px" aria-label="${d.lab}: ${d.a}, ${d.e} hata"><i style="height:${d.a?(d.a-d.e)/d.a*100:0}%;background:var(--acc)"></i><i style="height:${d.a?d.e/d.a*100:0}%;background:var(--err)"></i></span><span${i===6?' style="color:var(--ink);font-weight:700"':''}>${esc(d.lab)}</span></div>`).join('');
  let r=c.title+' – '+new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})+'\n';
  r+='Bugün yapılan: '+T.length+' '+c.unit+(T.length?' ('+T[0].n+'–'+T[T.length-1].n+')':'')+'\n';
- const pv=c.names.map((nm,i)=>[nm,T.filter(x=>x.v===i).length]).filter(a=>a[1]);
- if(pv.length&&c.count>1)r+='Araç bazında: '+pv.map(a=>a[0]+' '+a[1]).join(', ')+'\n';
- r+='Toplam: '+n+' / '+tg+' (%'+Math.min(100,Math.round(n/tg*100))+')\n';
- r+=errs.length?'Hata alınanlar ('+errs.length+'):\n'+errs.map(x=>'- '+x.n+'. '+c.unit+(c.count>1?' ('+vn(x.v)+')':'')+', '+hm(x.t)+(x.note?', '+x.note:'')).join('\n'):'Bugün hata alınmadı.';
+ r+='Sorunsuz: '+ok+' · Hata: '+errs.length+' (hata oranı %'+rate+')\n';
+ if(c.count>1&&T.length)r+='Araç bazında: '+pv.filter(x=>x.a).map(x=>x.nm+' '+x.a+(x.e?' ('+x.e+' hata)':'')).join(', ')+'\n';
+ r+='Toplam: '+n+' / '+tg+' (%'+Math.min(100,Math.round(n/tg*100))+'), kalan '+Math.max(0,tg-n)+'\n';
+ r+=errs.length?'Hata alınanlar:\n'+errs.map(x=>'- '+x.n+'. '+c.unit+(c.count>1?' ('+vn(x.v)+')':'')+', '+hm(x.t)+(x.note?', '+x.note:'')+(media.some(m=>m.cid===x.id)?', fotoğraf/video var':'')).join('\n'):'Bugün hata alınmadı.';
  r+='\nBaşından beri toplam hata: '+L.filter(x=>x.e).length;
+ if(withMedia)r+='\n('+withMedia+' hatanın fotoğraf/videosu bu telefonda.)';
  $('rtxt').value=r;
 }
-$('rep').onclick=()=>{report();$('rnote').textContent='';$('rdlg').showModal()};
+$('rep').onclick=async()=>{freeUrls();await report();$('rnote').textContent='';$('rdlg').showModal()};
 $('rclose').onclick=()=>$('rdlg').close();
 $('rcopy').onclick=()=>{navigator.clipboard.writeText($('rtxt').value).then(()=>{$('rnote').textContent='Kopyalandı.'}).catch(()=>{$('rtxt').select();$('rnote').textContent='Kopyalanamadı, metni seçip elle kopyala.'})};
 
