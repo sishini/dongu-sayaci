@@ -18,7 +18,7 @@
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(yazi/barlow-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+2212}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(yazi/barlow-condensed-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20C0}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(yazi/barlow-condensed-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+2212}
-/* El sayacı: sarı gövde, siyah rakam tamburları. Gece aynı alet, gövdesi koyu. */
+/* Gündüz sarı zemin, gece koyu. */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffcb1f,#24221e);--ink:light-dark(#1b1916,#f6f1e4);--mut:light-dark(#4d3f10,#b9b1a0);--rule:light-dark(rgba(27,25,22,.28),rgba(246,241,228,.2));
 --key:light-dark(#ffdf70,#35322c);--go:light-dark(#1b1916,#ffcb1f);--goInk:light-dark(#fff,#1b1916);
@@ -48,14 +48,9 @@ header h1{font:700 25px/1 var(--cond);margin:0}
 .dot[data-off]{display:none}.dot.on{background:var(--ink)}
 .icon{width:48px;height:48px;display:grid;place-items:center;margin-right:-10px}
 .icon svg{width:25px;height:25px}
-/* sayı: rakam tamburları */
 #read{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:12px 0 18px}
-.reel{--h:min(39vw,218px,var(--max,25dvh));display:flex;gap:4px;background:#1b1916;padding:8px;border-radius:12px}
-.w{flex:1;height:var(--h);overflow:hidden;border-radius:5px;background:#f8f4e9;color:#1b1916;position:relative}
-.w::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(27,25,22,.5),transparent 26%,transparent 74%,rgba(27,25,22,.5))}
-.w i{display:block;font:700 calc(var(--h)*.94)/var(--h) var(--cond);text-align:center;transition:transform .38s cubic-bezier(.3,1.25,.5,1)}
-.w b{display:block;height:var(--h);font-weight:700}
-.w.z{color:#b9b2a2}
+#count{display:block;font:700 min(56vw,310px,34dvh)/.8 var(--cond);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:0 0 6px -.03em}
+#count.d4{font-size:min(44vw,246px,34dvh)}#count.d5{font-size:min(34vw,190px,34dvh)}
 /* hedefe cetvel */
 .tape{position:relative;height:30px;border-bottom:3px solid var(--ink);background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 10%) left bottom/calc(100% - 2px) 9px no-repeat;border-right:2px solid var(--ink)}
 .tape i{position:absolute;left:0;bottom:0;height:17px;background:var(--ink);transition:width .3s}
@@ -141,7 +136,7 @@ li>button{min-height:44px;padding:0 12px;border:1px solid var(--line)}
 #splash.hide{opacity:0;pointer-events:none}
 #splash video{width:100%;max-width:560px;max-height:60dvh;background:#000;object-fit:contain}
 #splash .cap{margin:0;padding:0 16px;font:700 34px/1.05 var(--cond);color:#ffcb1f;text-align:center}
-@media (max-height:700px){.reel{--max:17dvh}#read{gap:10px;padding:4px 0 8px}#plus,#err{min-height:100px}}
+@media (max-height:700px){#count,#count.d4,#count.d5{font-size:min(34vw,24dvh)}#read{gap:10px;padding:4px 0 8px}#plus,#err{min-height:100px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -159,8 +154,7 @@ li>button{min-height:44px;padding:0 12px;border:1px solid var(--line)}
   <button class="icon" id="gear" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
  </header>
  <main id="read">
-  <p class="sr" aria-live="polite"><span id="count">0</span> <span id="of"></span></p>
-  <div class="reel" id="reel" aria-hidden="true"></div>
+  <div aria-live="polite"><span id="count">0</span><span class="sr" id="of"></span></div>
   <div>
    <div class="tape" role="progressbar" aria-label="Hedefe ilerleme" aria-valuemin="0" aria-valuemax="100" id="barw"><i id="fill" style="width:0%"></i></div>
    <div class="ends"><span id="left"></span><span id="goal"></span></div>
@@ -361,21 +355,12 @@ function listen(){
  es.onerror=()=>status('wait');
 }
 
-// digit wheels: one strip of 0-9 per digit, rolled to its place
-function reel(n,target){
- const s=String(n).padStart(Math.max(3,String(target).length),'0'),el=$('reel');
- if(el.children.length!==s.length)el.innerHTML=[...s].map(()=>'<div class="w"><i>'+[0,1,2,3,4,5,6,7,8,9].map(d=>'<b>'+d+'</b>').join('')+'</i></div>').join('');
- el.style.setProperty('--h','min('+Math.round(117/s.length)+'vw,'+Math.round(654/s.length)+'px,var(--max,25dvh))');
- const lead=s.length-String(n).length;
- [...s].forEach((d,i)=>{const w=el.children[i];w.classList.toggle('z',i<lead);w.firstChild.style.transform='translateY(-'+d*10+'%)'});
-}
-
 // render the main screen
 function render(){
  const c=cfg();if(veh>=c.count)veh=0;
  const L=numbered(),n=total(),T=c.target,p=Math.min(100,Math.round(n/T*100));
  document.title=c.title+' | '+APP;$('ttl').textContent=c.title;
- $('count').textContent=n;$('of').textContent=c.unit+', hedef '+T;reel(n,T);$('goal').textContent='hedef '+T;$('pct').textContent='%'+p;
+ $('count').textContent=n;$('of').textContent=c.unit+', hedef '+T;$('count').className=n>9999?'d5':n>999?'d4':'';$('goal').textContent='hedef '+T;$('pct').textContent='%'+p;
  $('fill').style.width=p+'%';$('barw').setAttribute('aria-valuenow',p);
  $('left').textContent=n>=T?'Hedef tamam':(T-n)+' '+c.unit+' kaldı';
  const today=new Date().toDateString();
