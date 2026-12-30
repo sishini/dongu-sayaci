@@ -56,7 +56,7 @@ footer{position:sticky;bottom:0;background:var(--bg);padding:8px 0 max(16px,env(
 #err{background:var(--errBg);color:var(--err);min-height:112px;font-size:19px;border-radius:24px;border:2px solid var(--err)}
 #plus:active,#err:active{transform:scale(.97)}
 /* toast */
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(250px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:260px;width:min(528px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
 #toast.show{opacity:1;pointer-events:auto}
 #toast span{flex:1;font-weight:600}
 #toast button{min-height:44px;padding:0 14px;color:inherit;text-decoration:underline}
@@ -68,6 +68,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .sheet h2{font-size:20px;margin:0 0 4px}
 .row{display:flex;gap:10px;margin-top:18px}
 .row button{flex:1;min-height:52px}
+.act{position:sticky;bottom:0;background:var(--card);padding:10px 0;margin-bottom:-10px}
+#ob .act{background:var(--bg)}
 .pri{background:var(--acc);color:var(--accInk)}
 .sec{background:var(--bg);border:1px solid var(--line)}
 .danger{color:var(--err)}
@@ -139,7 +141,7 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
  <label for="en">Not (isteğe bağlı)</label>
  <input id="en" maxlength="80" placeholder="Örn. ekran açılmadı" autocomplete="off">
  <div class="chips" id="echips"></div>
- <div class="row"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri" style="background:var(--err)">Hatayı kaydet</button></div>
+ <div class="row"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri" style="background:var(--err)" autofocus>Hatayı kaydet</button></div>
 </form></dialog>
 
 <!-- settings -->
@@ -154,7 +156,7 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
  <label>Araç sayısı</label>
  <div class="step"><button type="button" id="s_minus" aria-label="Bir araç azalt">−</button><output id="s_n">4</output><button type="button" id="s_plus" aria-label="Bir araç ekle">+</button></div>
  <div id="s_names"></div>
- <div class="row"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri">Kaydet</button></div>
+ <div class="row act"><button value="cancel" class="sec">Vazgeç</button><button value="ok" class="pri">Kaydet</button></div>
  <h3>Yedek</h3>
  <div class="row" style="margin-top:8px"><button type="button" class="sec" id="exp">Yedeği indir</button><button type="button" class="sec" id="imp">Yedeği yükle</button></div>
  <input type="file" id="file" accept=".json,application/json" hidden>
@@ -185,7 +187,7 @@ textarea{font:14px/1.45 inherit;width:100%;padding:10px;border-radius:12px;borde
 <section id="ob" aria-label="İlk kurulum"><div class="in">
  <div class="dots"><i></i><i></i><i></i></div>
  <div class="body" id="obBody"></div>
- <div class="row"><button class="sec" id="obBack">Geri</button><button class="pri" id="obNext">Devam</button></div>
+ <div class="row act"><button class="sec" id="obBack">Geri</button><button class="pri" id="obNext">Devam</button></div>
 </div></section>
 
 <script>
@@ -239,7 +241,7 @@ let tt=null;
 function toast(msg,btn,fn){
  $('tmsg').textContent=msg;$('tbtn').textContent=btn||'';$('tbtn').style.display=btn?'':'none';
  $('tbtn').onclick=()=>{hideToast();fn&&fn()};
- $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(hideToast,5000);
+ $('toast').style.bottom=(document.querySelector('footer').offsetHeight+8)+'px';$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(hideToast,5000);
 }
 const hideToast=()=>$('toast').classList.remove('show');
 
@@ -435,7 +437,6 @@ function drawOb(){
   $('o_plus').onclick=()=>{if(ob.count<MAXV){grabOb();ob.count++;re()}};
   $('o_minus').disabled=ob.count<=1;$('o_plus').disabled=ob.count>=MAXV;
  }
- setTimeout(()=>$('obBody').querySelector('input')?.focus({preventScroll:true}),50);
 }
 $('obBack').onclick=()=>{if(!ob.step){ls.set(OBK,'1');$('ob').classList.remove('show');return}grabOb();ob.step--;drawOb()};
 $('obNext').onclick=()=>{
